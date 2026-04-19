@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Substack Keyboard Navigator",
+  "version": "1.0.0",
+  "description": "J = next post, K = previous post, L = like. Gmail-style keyboard navigation for your Substack feed.",
+  "icons": {
+    "16":  "icons/icon16.png",
+    "48":  "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://substack.com/*",
+        "https://*.substack.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

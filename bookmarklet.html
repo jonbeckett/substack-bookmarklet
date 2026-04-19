@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Substack Keyboard Navigator — Bookmarklet</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: system-ui, -apple-system, sans-serif;
+    background: #f6f6f0;
+    color: #1a1a1a;
+    padding: 48px 24px;
+    min-height: 100vh;
+  }
+
+  .card {
+    max-width: 640px;
+    margin: 0 auto;
+    background: #fff;
+    border-radius: 14px;
+    padding: 40px;
+    box-shadow: 0 2px 24px rgba(0,0,0,.08);
+  }
+
+  h1 {
+    font-size: 22px;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+
+  p.sub {
+    color: #555;
+    font-size: 15px;
+    margin-bottom: 28px;
+    line-height: 1.5;
+  }
+
+  .keys {
+    display: grid;
+    grid-template-columns: 40px 1fr;
+    gap: 10px 14px;
+    align-items: center;
+    margin-bottom: 32px;
+  }
+
+  .key {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    background: #f0f0f0;
+    border: 1px solid #ccc;
+    border-bottom-width: 3px;
+    border-radius: 6px;
+    font-weight: 700;
+    font-size: 15px;
+    font-family: monospace;
+  }
+
+  .key-desc {
+    font-size: 15px;
+    color: #333;
+  }
+
+  hr { border: none; border-top: 1px solid #eee; margin: 28px 0; }
+
+  .drag-area {
+    background: #fffbe6;
+    border: 2px dashed #d4a800;
+    border-radius: 10px;
+    padding: 24px;
+    text-align: center;
+    margin-bottom: 20px;
+  }
+
+  .drag-area p {
+    font-size: 14px;
+    color: #7a5c00;
+    margin-bottom: 14px;
+  }
+
+  #bookmarklet-link {
+    display: inline-block;
+    background: #ff6719;
+    color: #fff;
+    text-decoration: none;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 15px;
+    cursor: grab;
+    user-select: none;
+    border: 2px solid rgba(0,0,0,.15);
+  }
+
+  #bookmarklet-link:active { cursor: grabbing; }
+
+  .instructions {
+    font-size: 14px;
+    color: #555;
+    line-height: 1.7;
+  }
+
+  .instructions ol { padding-left: 20px; }
+  .instructions li { margin-bottom: 6px; }
+
+  .note {
+    margin-top: 24px;
+    background: #f0f4ff;
+    border-left: 3px solid #3b5bdb;
+    padding: 12px 16px;
+    border-radius: 0 8px 8px 0;
+    font-size: 13px;
+    color: #333;
+    line-height: 1.5;
+  }
+
+  .extension-link {
+    margin-top: 28px;
+    font-size: 14px;
+    color: #555;
+  }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Substack Keyboard Navigator</h1>
+  <p class="sub">
+    Browse your Substack Reader feed with keyboard shortcuts — the way
+    Gmail's J/K navigation works, but for Substack.
+  </p>
+
+  <div class="keys">
+    <span class="key">J</span><span class="key-desc">Scroll to the <strong>next</strong> post</span>
+    <span class="key">K</span><span class="key-desc">Scroll to the <strong>previous</strong> post</span>
+    <span class="key">L</span><span class="key-desc"><strong>Like</strong> (heart) the current post</span>
+  </div>
+
+  <hr>
+
+  <div class="drag-area">
+    <p>Drag the button below to your bookmarks bar, then click it on any Substack page.</p>
+    <a id="bookmarklet-link" href="#" title="Substack Nav">📖 Substack Nav</a>
+  </div>
+
+  <div class="instructions">
+    <ol>
+      <li>Make sure your bookmarks bar is visible (<strong>View → Show Bookmarks Bar</strong>).</li>
+      <li>Drag the orange button above into your bookmarks bar.</li>
+      <li>Go to <a href="https://substack.com/home" target="_blank">substack.com/home</a> (or any Substack page with a feed).</li>
+      <li>Click the bookmark once to activate. A small toast confirms it's ready.</li>
+      <li>Press <strong>J</strong>, <strong>K</strong>, <strong>L</strong>.</li>
+    </ol>
+  </div>
+
+  <div class="note">
+    <strong>How it works:</strong> Substack's feed wraps each post in a
+    <code>feedItem-*</code> element. The script tracks which item is at the top
+    of the viewport and scrolls to the next/previous one on J/K. L finds the
+    <code>button[aria-label="Like"]</code> inside the current post and clicks it.
+    Class names with hashed suffixes are matched with <code>[class*="feedItem-"]</code>
+    so the script keeps working after Substack deploys updates.
+  </div>
+
+  <p class="extension-link">
+    Prefer a browser extension?
+    See the <code>extension/</code> folder in this project — it works in
+    Chrome, Edge, Brave, and any Chromium-based browser and activates
+    automatically on Substack without needing to click a bookmark.
+  </p>
+</div>
+
+<script>
+// Build the bookmarklet href dynamically from the script source
+// so this file stays readable and the encoding is always in sync.
+(function () {
+  var script = `(function(){
+'use strict';
+if(window.__sskbNav)return;
+window.__sskbNav=true;
+var idx=-1;
+var FEED='[class*="feedItem-"]';
+var LIKE='button[aria-label="Like"]';
+function items(){return Array.from(document.querySelectorAll(FEED));}
+function firstVis(list){
+for(var i=0;i<list.length;i++){if(list[i].getBoundingClientRect().top>=-10)return i;}
+return list.length-1;
+}
+function injectStyle(){
+if(document.getElementById('_sskbS'))return;
+var s=document.createElement('style');s.id='_sskbS';
+s.textContent='@keyframes _sskbP{0%{box-shadow:0 0 0 3px rgba(255,103,25,.85)}100%{box-shadow:0 0 0 10px rgba(255,103,25,0)}}._sskbA{animation:_sskbP .75s ease-out forwards}';
+document.head.appendChild(s);
+}
+function hi(el){
+injectStyle();
+el.classList.remove('_sskbA');void el.offsetWidth;el.classList.add('_sskbA');
+setTimeout(function(){el.classList.remove('_sskbA');},750);
+}
+function scrollTo(el){window.scrollTo({top:window.scrollY+el.getBoundingClientRect().top,behavior:'smooth'});}
+function toast(msg){
+var p=document.getElementById('_sskbT');if(p)p.remove();
+var t=document.createElement('div');t.id='_sskbT';
+t.style.cssText='position:fixed;bottom:20px;right:20px;background:rgba(0,0,0,.85);color:#fff;padding:8px 14px;border-radius:8px;font:13px/1.5 system-ui,sans-serif;z-index:2147483647;pointer-events:none;opacity:1;transition:opacity .4s';
+t.textContent=msg;document.body.appendChild(t);
+setTimeout(function(){t.style.opacity='0';},2000);
+setTimeout(function(){t.remove();},2400);
+}
+document.addEventListener('keydown',function(e){
+var tag=e.target.tagName;
+if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||e.target.isContentEditable)return;
+if(e.ctrlKey||e.metaKey||e.altKey)return;
+var k=e.key.toLowerCase();
+if(k!=='j'&&k!=='k'&&k!=='l')return;
+var list=items();if(!list.length)return;
+e.preventDefault();
+if(k==='j'){
+if(idx===-1)idx=firstVis(list)-1;
+idx=Math.min(idx+1,list.length-1);
+scrollTo(list[idx]);hi(list[idx]);toast('\u2193  Post '+(idx+1)+' / '+list.length);
+}else if(k==='k'){
+if(idx===-1)idx=firstVis(list)+1;
+idx=Math.max(idx-1,0);
+scrollTo(list[idx]);hi(list[idx]);toast('\u2191  Post '+(idx+1)+' / '+list.length);
+}else{
+if(idx===-1)idx=firstVis(list);
+var btn=list[idx].querySelector(LIKE);
+if(btn){btn.click();toast('\u2764\uFE0F  Liked!');}
+else{toast('Like button not found in current post');}
+}
+});
+toast('Substack Nav  \u00b7  J \u2193  K \u2191  L \u2764');
+})();`;
+
+  var encoded = 'javascript:' + encodeURIComponent(script);
+  document.getElementById('bookmarklet-link').href = encoded;
+})();
+</script>
+</body>
+</html>
